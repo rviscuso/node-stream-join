@@ -204,6 +204,37 @@ describe('join', function () {
             });
     });
 
+    it('keeps whole rows together when squashing matches under an alias', async function () {
+        const sellers = _([{ seller: 'A' }, { seller: 'B' }, { seller: 'C' }]);
+        const orders = _([
+            { seller: 'A', order: 1, amount: 10 },
+            { seller: 'A', order: 2, amount: 10 },
+            { seller: 'A', order: 3, amount: 20 },
+            { seller: 'B', order: 4, amount: 0 },
+        ]);
+        const result = await _(join([
+            { stream: sellers },
+            { stream: orders, alias: 'orders', squash: true, nullable: true, omitJoinField: true },
+        ], 'seller')).collect().toPromise(Promise);
+
+        result.should.have.deep.members([
+            { seller: 'A', orders: [{ order: 1, amount: 10 }, { order: 2, amount: 10 }, { order: 3, amount: 20 }] },
+            { seller: 'B', orders: [{ order: 4, amount: 0 }] },
+            { seller: 'C' },
+        ]);
+    });
+
+    it('retains join fields by default for each squashed alias', async function () {
+        const left = [{ id: 1, a: 'x' }, { id: 1, a: 'y' }];
+        const right = [{ id: 1, b: 'z' }, { id: 1, b: 'z' }];
+        const result = await _(join([
+            { stream: _(left), alias: 'L', squash: true },
+            { stream: _(right), alias: 'R', squash: true },
+        ], 'id')).collect().toPromise(Promise);
+
+        result.should.eql([{ L: left, R: right }]);
+    });
+
     it('join on different field names', async function () {
         return _(join([s1, s2, s3], [['ss', 'ssn', 'social']]))
             .collect()
