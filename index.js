@@ -50,7 +50,8 @@ function getGroups(concatdStream, streams, joins) {
         push(group.map((rows, i) => {
             // undefined keeps the slot, so each row stays aligned with its own stream
             if (rows.length === 0) return [undefined];
-            if (streams[i].squash) return [squash(rows)];
+            // An alias gives the rows their own slot, so keep their fields paired.
+            if (streams[i].squash) return [streams[i].alias ? rows : squash(rows)];
             return rows;
         }));
     };
@@ -112,9 +113,14 @@ function formatGroupForEmit(group, streams, joins) {
     return group.reduce(
         (m, c, i) => {
             if (c === undefined) return m; // no row from this (nullable) stream
-            let d = Object.assign({}, c);
-            if (streams[i].omitJoinField) joins.forEach(j => { d = omitField(d, j[i]); });
-            return Object.assign(m, streams[i].alias ? { [streams[i].alias]: d } : d)
+            const stream = streams[i];
+            const formatRow = row => {
+                let copy = Object.assign({}, row);
+                if (stream.omitJoinField) joins.forEach(j => { copy = omitField(copy, j[i]); });
+                return copy;
+            };
+            const value = stream.alias && stream.squash ? c.map(formatRow) : formatRow(c);
+            return Object.assign(m, stream.alias ? { [stream.alias]: value } : value);
         },
         {}
     )

@@ -150,6 +150,16 @@ When set for a given stream, the join output will add a container object around 
 ### squash (default: false)
 By default, if a given stream has more than one join match on the other streams, each match will be emitted separately. With this option, all matches in a given stream will be emitted only once, with fields with different values contained inside an array.
 
+When combined with `alias`, `squash` collects complete rows under the alias in input order. One match gives a one-element array. An unmatched nullable stream contributes no alias. Set `omitJoinField: true` to remove the join field from each row.
+
+```javascript
+join([
+    { stream: sellers },
+    { stream: orders, alias: 'orders', squash: true, omitJoinField: true },
+], 'seller')
+// { seller: 'A', orders: [{ order: 1, amount: 10 }, { order: 2, amount: 10 }] }
+```
+
 ### nullable (default: false)
 By default, node-stream-join performs an inner join: a row is emitted only when its join key has a match in every stream, so rows without a match, including rows whose join field is null or undefined, are dropped.
 
